@@ -1,5 +1,5 @@
 {
-  "name": "backend",
+  "name": "@appcalorias/backend",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -9,14 +9,6 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "devEngines": {
-    "packageManager": {
-      "name": "pnpm",
-      "version": "12.29.0",
-      "onFail": "download"
-    }
-  },
-  "packageManager": "pnpm@12.29.0",
   "type": "module",
   "devDependencies": {
     "@types/express": "^5.0.6",
@@ -25,6 +17,7 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
+    "@appcalorias/shared": "workspace:*",
     "bcrypt": "^6.0.0",
     "cookieparser": "^0.1.0",
     "cors": "^2.8.6",

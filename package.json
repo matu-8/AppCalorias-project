@@ -1,0 +1,17 @@
+{
+  "name": "appcalorias",
+  "private": true,
+  "description": "Monorepo de AppCalorias: app móvil (mobile), API (backend) y código compartido (shared)",
+  "scripts": {
+    "mobile": "pnpm --filter @appcalorias/mobile start",
+    "test": "pnpm --recursive --if-present test"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.29.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.29.0"
+}

@@ -1,0 +1,577 @@
+Project AppCalorias_v1 {
+  database_type: 'PostgreSQL'
+  Note: '''
+  Esquema v1 corregido. Cambios respecto del bosquejo:
+  - Modo B por ritmo (ritmo_pct y fecha_estimada en lugar de fecha_objetivo).
+  - ficha_contexto guarda los datos actuales de actividad y objetivo.
+  - contextos_energeticos: peso de tendencia, autor_id y motivos nuevos.
+  - Plan en gramos, porciones o medida casera (no solo porciones).
+  - Tabla nueva registros_comida (check de la comida, opción elegida y comidas fuera del plan).
+  - TDEE adaptativo opcional por alumno (lo activa el coach) y definición de día completo.
+  - Vínculo con el coach sin estado pendiente.
+  - Reglas CHECK reales e índices únicos parciales, creados en las migraciones de Sequelize.
+  '''
+}
+
+// =========================================================
+// MÓDULO 1: CUENTAS, PERFILES, FICHA DE CONTEXTO Y VÍNCULOS
+// =========================================================
+
+Table cuentas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  email varchar(255) [not null, unique]
+  password_hash text [not null, note: 'Hash bcrypt, nunca texto plano (RT-02)']
+  role varchar(10) [not null, default: 'alumno', note: 'RN-01']
+  activo boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  checks {
+    `role IN ('coach', 'alumno')` [name: 'chk_cuentas_role']
+  }
+}
+
+Table refresh_tokens {
+  id uuid [pk, default: `gen_random_uuid()`]
+  cuenta_id uuid [not null]
+  token_hash text [not null, unique]
+  expira_en timestamptz [not null]
+  revocado boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table perfiles {
+  cuenta_id uuid [pk]
+  firstname varchar(120) [not null, note: 'Un solo nombre']
+  lastname varchar(120) [not null]
+  username varchar(30) [not null, unique, note: 'Se pide al crear la cuenta']
+  avatar_url text
+  client_code varchar(15) [unique, note: 'Solo alumnos, formato NF-XXXX-YY (RN-03)']
+  sexo char(1) [note: 'Obligatorio para terminar el onboarding (RN-41)']
+  fecha_nacimiento date [note: 'Validar 18 años o más (RN-04)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  checks {
+    `username ~ '^[a-z0-9._]{3,30}$'` [name: 'chk_perfiles_username']
+    `sexo IS NULL OR sexo IN ('M', 'F')` [name: 'chk_perfiles_sexo']
+    `fecha_nacimiento IS NULL OR fecha_nacimiento >= '1900-01-01'` [name: 'chk_perfiles_nacimiento']
+    `client_code IS NULL OR client_code ~ '^NF-[0-9]{4}-[A-Z]{2}$'` [name: 'chk_perfiles_client_code']
+  }
+}
+
+Table ficha_contexto {
+  cuenta_id uuid [pk]
+  altura_cm numeric(5,2)
+  zona_horaria varchar(64) [not null, default: 'UTC', note: 'Para cálculos diarios y semáforo (RN-36)']
+  onboarding_completo boolean [not null, default: false]
+  modo_uso varchar(20) [not null, default: 'plan', note: 'RN-47']
+  tengo_balanza boolean [not null, default: false, note: 'RN-22']
+
+  // Actividad declarada hoy (dispara "cambio de perfil" en el recálculo)
+  pasos_diarios integer [note: 'Opcional; si falta se usa factor_actividad (RN-05)']
+  factor_actividad numeric(3,2)
+  met_entrenamiento numeric(4,2)
+  duracion_sesion_horas numeric(4,2)
+  sesiones_semana integer
+
+  // Objetivo vigente
+  modo_objetivo varchar(10) [not null, default: 'modo_a']
+  tipo_dieta varchar(30) [note: 'Modo A: deficit_moderado, deficit_leve, mantenimiento, superavit_leve, superavit_moderado']
+  peso_objetivo_kg numeric(5,2) [note: 'Modo B']
+  ritmo_pct numeric(4,2) [note: 'Modo B: % del peso por semana. Bajar 0.5 a 1, subir 0.25 a 0.5 (RN-08)']
+
+  // TDEE adaptativo (opcional, solo con coach: RN-57)
+  tdee_adaptativo_activo boolean [not null, default: false, note: 'Lo activa o desactiva el coach. Se apaga al desvincularse']
+  tdee_adaptativo_cambiado_por uuid [note: 'Coach que lo activó o desactivó por última vez']
+  tdee_adaptativo_cambiado_at timestamptz
+
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  checks {
+    `altura_cm IS NULL OR altura_cm > 0` [name: 'chk_ficha_altura']
+    `modo_uso IN ('plan', 'contador_macros')` [name: 'chk_ficha_modo_uso']
+    `modo_objetivo IN ('modo_a', 'modo_b')` [name: 'chk_ficha_modo_objetivo']
+    `factor_actividad IS NULL OR factor_actividad BETWEEN 1.2 AND 1.9` [name: 'chk_ficha_factor']
+    `ritmo_pct IS NULL OR ritmo_pct BETWEEN 0.25 AND 1` [name: 'chk_ficha_ritmo']
+    `modo_objetivo = 'modo_a' OR (peso_objetivo_kg IS NOT NULL AND ritmo_pct IS NOT NULL)` [name: 'chk_ficha_modo_b_completo']
+  }
+
+  Note: 'Datos que el alumno declara hoy (1:1 con perfiles). Las versiones calculadas van en contextos_energeticos.'
+}
+
+Table vinculos_coach_alumno {
+  id uuid [pk, default: `gen_random_uuid()`]
+  coach_id uuid [not null]
+  alumno_id uuid [not null]
+  estado varchar(15) [not null, default: 'activo', note: 'Sin estado pendiente: el coach ingresa el código del alumno y el vínculo queda activo al instante']
+  fecha_vinculacion timestamptz [not null, default: `now()`]
+  fecha_desvinculacion timestamptz [note: 'Permite al ex coach ver el historial hasta esta fecha (RN-44)']
+  desvinculado_por varchar(10) [note: 'RN-43']
+
+  indexes {
+    (coach_id, estado) [name: 'idx_vinculos_coach_estado']
+    (alumno_id) [name: 'uq_vinculo_activo_alumno', note: "UNIQUE parcial (DBML no lo soporta: escribir a mano en la migración): WHERE estado = 'activo' (RN-02). Se crea en la migración."]
+  }
+
+  checks {
+    `estado IN ('activo', 'desvinculado')` [name: 'chk_vinculos_estado']
+    `coach_id <> alumno_id` [name: 'chk_vinculos_distintos']
+    `(estado = 'desvinculado') = (fecha_desvinculacion IS NOT NULL)` [name: 'chk_vinculos_fecha']
+    `desvinculado_por IS NULL OR desvinculado_por IN ('coach', 'alumno')` [name: 'chk_vinculos_quien']
+  }
+}
+
+// =========================================================
+// MÓDULO 2: CONTEXTO ENERGÉTICO Y BIOMETRÍA
+// =========================================================
+
+Table contextos_energeticos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  alumno_id uuid [not null]
+  autor_id uuid [note: 'Cuenta del coach o del alumno sin coach; vacío si lo generó el sistema']
+  autor varchar(20) [not null]
+  version_calculo integer [not null, note: 'Secuencial por alumno; nunca se edita ni se borra (RN-35)']
+  estado varchar(15) [not null]
+  motivo varchar(30) [not null]
+
+  // Datos usados en el cálculo
+  peso_tendencia_kg numeric(6,3) [not null, note: 'Peso de tendencia del momento, nunca un pesaje suelto (RN-29)']
+  altura_cm numeric(5,2) [not null]
+  edad integer [not null]
+  sexo char(1) [not null]
+  pasos_diarios integer
+  factor_actividad numeric(3,2)
+  met_entrenamiento numeric(4,2)
+  duracion_sesion_horas numeric(4,2)
+  sesiones_semana integer
+
+  // Resultados
+  bmr numeric(7,2) [not null]
+  neat numeric(7,2) [not null]
+  gasto_entrenamiento_diario numeric(7,2) [not null]
+  tef numeric(7,2) [not null]
+  tdee_estimado numeric(7,2) [not null]
+  tdee_real numeric(7,2) [note: 'TDEE adaptativo, ventana de 28 días (RN-10)']
+  peso_mezcla_w numeric(4,3)
+  tdee_final numeric(7,2) [not null]
+
+  // Objetivo
+  modo_objetivo varchar(10) [not null]
+  tipo_dieta varchar(30) [note: 'Modo A']
+  peso_objetivo_kg numeric(5,2) [note: 'Modo B']
+  ritmo_pct numeric(4,2) [note: 'Modo B']
+  fecha_estimada date [note: 'Modo B: resultado del cálculo, no se elige']
+  ajuste_calorico numeric(7,2) [not null, note: 'Acotado por el tope de déficit: min(1000, 25 % del TDEE)']
+  calorias_objetivo numeric(7,2) [not null, note: 'Respeta el piso calórico (RN-09)']
+  g_proteinas numeric(6,2) [not null, note: '25 % kcal / 4 (RN-11)']
+  g_grasas numeric(6,2) [not null, note: '15 % kcal / 9 (RN-11)']
+  g_carbos numeric(6,2) [not null, note: '60 % kcal / 4 (RN-11)']
+
+  vigente_desde timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (alumno_id, version_calculo) [unique, name: 'uq_contexto_alumno_version']
+    (alumno_id, estado) [name: 'idx_contexto_alumno_estado']
+    (alumno_id) [name: 'uq_contexto_vigente', note: "UNIQUE parcial (DBML no lo soporta: escribir a mano en la migración): WHERE estado = 'vigente'. Se crea en la migración."]
+  }
+
+  checks {
+    `autor IN ('sistema', 'coach', 'alumno_sin_coach')` [name: 'chk_contexto_autor']
+    `estado IN ('propuesta', 'vigente', 'reemplazada', 'descartada')` [name: 'chk_contexto_estado']
+    `motivo IN ('onboarding', 'cambio_peso', 'tdee_adaptativo', 'cambio_perfil', 'ritmo_desviado', 'meta_alcanzada', 'revision_periodica', 'manual')` [name: 'chk_contexto_motivo']
+    `modo_objetivo IN ('modo_a', 'modo_b')` [name: 'chk_contexto_modo']
+    `sexo IN ('M', 'F')` [name: 'chk_contexto_sexo']
+    `ritmo_pct IS NULL OR ritmo_pct BETWEEN 0.25 AND 1` [name: 'chk_contexto_ritmo']
+  }
+}
+
+Table pesajes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  alumno_id uuid [not null]
+  client_sync_id uuid [unique, note: 'ID generado en el celular para sincronizar sin duplicados (RN-53)']
+  peso_kg numeric(5,2) [not null]
+  peso_tendencia_kg numeric(6,3) [not null, note: 'Promedio móvil exponencial, α = 0.1 (RN-29)']
+  registrado_at timestamptz [not null, note: 'Fecha y hora de carga en el celular; con varios en el día se usa el primero (RN-27)']
+  created_at timestamptz [not null, default: `now()`, note: 'Editable hasta 24 h después de created_at (RN-28)']
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (alumno_id, registrado_at) [name: 'idx_pesajes_alumno_fecha']
+  }
+
+  checks {
+    `peso_kg > 0` [name: 'chk_pesajes_peso']
+  }
+}
+
+// =========================================================
+// MÓDULO 3: CATÁLOGO DE ALIMENTOS (sin cambios de fondo)
+// =========================================================
+
+Table categorias_porcion {
+  codigo varchar(5) [pk, note: 'HC, F, D, P, PG, M, L, G']
+  nombre varchar(80) [not null]
+  ch_porcion_g numeric(5,2) [not null]
+  p_porcion_g numeric(5,2) [not null]
+  g_porcion_g numeric(5,2) [not null]
+  macro_referencia varchar(5) [not null]
+  valor_referencia_g numeric(5,2) [not null]
+
+  checks {
+    `macro_referencia IN ('CH', 'P', 'G')` [name: 'chk_categorias_macro']
+  }
+}
+
+Table alimentos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  nombre varchar(150) [not null]
+  categoria_codigo varchar(5) [note: 'Opcional (RN-17)']
+  estado varchar(10) [not null, note: 'RN-23']
+  p_100 numeric(6,2) [not null]
+  ch_100 numeric(6,2) [not null]
+  g_100 numeric(6,2) [not null]
+  kcal_100 numeric(7,2)
+  kcal_etiqueta boolean [not null, default: false, note: 'Excepción Atwater para alcohol y polioles']
+  gramos_por_porcion numeric(6,2)
+  peso_unidad_g numeric(6,2)
+  fraccionable boolean [not null, default: false]
+  densidad_g_ml numeric(4,2) [not null, default: 1.00]
+  factor_coccion numeric(4,2)
+  es_plato_compuesto boolean [not null, default: false]
+  peso_final_plato_g numeric(7,2)
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  checks {
+    `estado IN ('crudo', 'cocido')` [name: 'chk_alimentos_estado']
+    `p_100 >= 0 AND ch_100 >= 0 AND g_100 >= 0` [name: 'chk_alimentos_macros']
+    `p_100 + ch_100 + g_100 <= 100` [name: 'chk_alimentos_suma']
+    `kcal_100 IS NULL OR kcal_100 <= 900` [name: 'chk_alimentos_kcal']
+  }
+}
+
+Table medidas_caseras {
+  id uuid [pk, default: `gen_random_uuid()`]
+  alimento_id uuid [note: 'Vacío si es una medida genérica por tipo']
+  tipo_generico varchar(20) [note: 'liquido, grano, fruto_seco']
+  nombre_medida varchar(50) [not null, note: 'taza, cucharada, cucharadita, puñado, unidad (RN-46)']
+  gramos_por_medida numeric(6,2) [not null]
+  margen_error_pct numeric(5,2) [not null, default: 0]
+  es_imprecisa boolean [not null, default: false, note: 'Muestra ≈ delante de los valores']
+
+  checks {
+    `alimento_id IS NOT NULL OR tipo_generico IS NOT NULL` [name: 'chk_medidas_destino']
+    `gramos_por_medida > 0` [name: 'chk_medidas_gramos']
+  }
+}
+
+Table plato_ingredientes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  plato_id uuid [not null]
+  ingrediente_id uuid [not null]
+  gramos numeric(7,2) [not null]
+
+  indexes {
+    (plato_id, ingrediente_id) [unique, name: 'uq_plato_ingrediente']
+  }
+}
+
+// =========================================================
+// MÓDULO 4: PLANIFICACIÓN NUTRICIONAL Y PLANTILLAS
+// =========================================================
+
+Table plantillas_plan {
+  id uuid [pk, default: `gen_random_uuid()`]
+  coach_id uuid [not null]
+  nombre varchar(120) [not null]
+  descripcion text
+  calorias_base numeric(7,2)
+  estructura_json jsonb [not null, note: 'Comidas, opciones e ítems base. El JSON no valida que los alimentos existan: validarlo en el backend']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table planes_alimenticios {
+  id uuid [pk, default: `gen_random_uuid()`]
+  alumno_id uuid [not null]
+  coach_id uuid [note: 'Vacío si lo creó un alumno sin coach']
+  contexto_energetico_id uuid [not null]
+  plantilla_origen_id uuid
+  version integer [not null]
+  estado varchar(15) [not null, default: 'activo']
+  requiere_ajuste boolean [not null, default: false, note: 'True si el cambio de calorías deja el plan fuera de ±80 kcal (RN-34)']
+  vigente_desde timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (alumno_id, version) [unique, name: 'uq_plan_alumno_version']
+    (alumno_id, estado) [name: 'idx_plan_alumno_estado']
+    (alumno_id) [name: 'uq_plan_activo', note: "UNIQUE parcial (DBML no lo soporta: escribir a mano en la migración): WHERE estado = 'activo'. Se crea en la migración."]
+  }
+
+  checks {
+    `estado IN ('borrador', 'activo', 'archivado')` [name: 'chk_planes_estado']
+  }
+}
+
+Table comidas_plan {
+  id uuid [pk, default: `gen_random_uuid()`]
+  plan_id uuid [not null]
+  nombre varchar(60) [not null, note: 'Desayuno, Almuerzo, Merienda, Cena, Colación']
+  orden integer [not null]
+  hora_sugerida time [note: 'Opcional; la usarán los widgets de la versión futura']
+}
+
+Table opciones_comida {
+  id uuid [pk, default: `gen_random_uuid()`]
+  comida_plan_id uuid [not null]
+  nombre varchar(100) [not null, note: 'Tarjetas deslizables cuando hay varias opciones (RN-47)']
+  orden integer [not null]
+}
+
+Table items_opcion_plan {
+  id uuid [pk, default: `gen_random_uuid()`]
+  opcion_comida_id uuid [not null]
+  alimento_id uuid [not null]
+  cantidad numeric(7,2) [not null]
+  unidad varchar(15) [not null, note: 'Un alimento sin categoría no tiene porciones (RN-17)']
+  medida_casera_id uuid [note: 'Solo si unidad = medida_casera']
+  gramos_equivalentes numeric(7,2) [not null, note: 'Siempre calculado; es lo que usan los totales']
+
+  checks {
+    `cantidad > 0` [name: 'chk_items_cantidad']
+    `unidad IN ('gramos', 'porciones', 'medida_casera')` [name: 'chk_items_unidad']
+    `(unidad = 'medida_casera') = (medida_casera_id IS NOT NULL)` [name: 'chk_items_medida']
+  }
+}
+
+// =========================================================
+// MÓDULO 5: REGISTRO DIARIO, EQUIVALENCIAS Y SEGUIMIENTO
+// =========================================================
+
+Table registros_diarios {
+  id uuid [pk, default: `gen_random_uuid()`]
+  alumno_id uuid [not null]
+  fecha date [not null, note: 'Fecha calendario en la zona horaria del alumno']
+  kcal_totales numeric(8,2) [not null, default: 0, note: 'Caché: la recalcula el servidor cada vez que llegan ingestas (RN-21)']
+  p_totales_g numeric(7,2) [not null, default: 0]
+  ch_totales_g numeric(7,2) [not null, default: 0]
+  g_totales_g numeric(7,2) [not null, default: 0]
+  en_objetivo boolean [not null, default: false, note: 'Dentro de ±10 % de las kcal objetivo (RN-49)']
+  registro_completo boolean [not null, default: false, note: 'True cuando todas las comidas del plan tienen un registros_comida (comida, salteada o fuera del plan). Lo recalcula el servidor con cada carga, también las tardías. Solo los días completos entran en el TDEE adaptativo (RN-10, RN-56). En modo contador de macros no aplica y queda en false: el balance compara lo cargado con el objetivo']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (alumno_id, fecha) [unique, name: 'uq_registro_alumno_fecha']
+  }
+}
+
+Table registros_comida {
+  id uuid [pk, default: `gen_random_uuid()`]
+  registro_diario_id uuid [not null]
+  client_sync_id uuid [unique, note: 'RN-53']
+  comida_plan_id uuid [note: 'Vacío si es una comida extra que no está en el plan']
+  opcion_comida_id uuid [note: 'Opción de menú elegida en la tarjeta']
+  estado varchar(15) [not null]
+  tamano_fuera_plan varchar(10) [note: 'Factor sobre las kcal de la comida del plan: liviana 0.75, normal 1, abundante 1.5']
+  descripcion_libre text [note: 'Ej: cena en restaurante']
+  kcal_estimadas numeric(8,2) [note: 'Solo fuera del plan sin alimentos cargados (RN-50)']
+  registrado_at timestamptz [not null, note: 'Hora real de la carga. Si es posterior al día del registro, el coach la ve como carga tardía (RN-56)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (registro_diario_id, comida_plan_id) [unique, name: 'uq_registro_comida', note: 'Una fila por comida del plan y por día']
+  }
+
+  checks {
+    `estado IN ('comida', 'salteada', 'fuera_del_plan')` [name: 'chk_reg_comida_estado']
+    `tamano_fuera_plan IS NULL OR tamano_fuera_plan IN ('liviana', 'normal', 'abundante')` [name: 'chk_reg_comida_tamano']
+    `estado = 'fuera_del_plan' OR tamano_fuera_plan IS NULL` [name: 'chk_reg_comida_tamano_solo_fuera']
+  }
+
+  Note: 'Check de la tarjeta, opción elegida y comidas fuera del plan. Las ingestas cuelgan de esta tabla.'
+}
+
+Table ingestas_registradas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  registro_comida_id uuid [not null]
+  client_sync_id uuid [unique, note: 'RN-53']
+  item_opcion_plan_id uuid [note: 'Vacío si se agregó fuera del plan (RN-48)']
+  alimento_id uuid [not null]
+  medida_casera_id uuid
+  tipo_registro varchar(20) [not null]
+  unidad_ingresada varchar(20) [not null]
+  cantidad_ingresada numeric(8,2) [not null]
+  gramos_equivalentes numeric(8,2) [not null]
+  p_calculadas numeric(7,2) [not null, note: 'Copia al momento de comer: si se corrige el catálogo, el historial no cambia']
+  ch_calculados numeric(7,2) [not null]
+  g_calculadas numeric(7,2) [not null]
+  kcal_calculadas numeric(8,2) [not null]
+  es_estimado boolean [not null, default: false, note: 'Medidas imprecisas (RN-50)']
+  registrado_at timestamptz [not null, note: 'Hora de carga en el celular']
+  created_at timestamptz [not null, default: `now()`, note: 'Hora en que llegó al servidor']
+
+  checks {
+    `tipo_registro IN ('plan', 'extra', 'reemplazo')` [name: 'chk_ingestas_tipo']
+    `unidad_ingresada IN ('gramos', 'ml', 'unidades', 'porciones', 'medida_casera')` [name: 'chk_ingestas_unidad']
+    `cantidad_ingresada > 0 AND gramos_equivalentes > 0` [name: 'chk_ingestas_cantidad']
+  }
+}
+
+Table reemplazos_precargados {
+  id uuid [pk, default: `gen_random_uuid()`]
+  alumno_id uuid [not null]
+  coach_id uuid [not null]
+  alimento_origen_id uuid [not null]
+  alimento_reemplazo_id uuid [not null]
+  cantidad_equivalente_g numeric(7,2) [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (alumno_id, alimento_origen_id, alimento_reemplazo_id) [unique, name: 'uq_reemplazo_precargado']
+  }
+
+  Note: 'Reemplazos aprobados por el coach; se guardan en el celular (RN-51, RT-10)'
+}
+
+Table reemplazos_realizados {
+  id uuid [pk, default: `gen_random_uuid()`]
+  ingesta_id uuid [not null, unique]
+  alimento_origen_id uuid [not null]
+  alimento_reemplazo_id uuid [not null]
+  gramos_origen numeric(7,2) [not null]
+  gramos_reemplazo numeric(7,2) [not null]
+  adherencia_pct numeric(5,2) [not null]
+  similitud_pct numeric(5,2) [not null]
+  nivel varchar(20) [not null, note: 'RN-25']
+  created_at timestamptz [not null, default: `now()`]
+
+  checks {
+    `nivel IN ('equivalente', 'parcial', 'no_equivalente', 'no_practico')` [name: 'chk_reemplazos_nivel']
+  }
+}
+
+Table semaforo_seguimiento {
+  id uuid [pk, default: `gen_random_uuid()`]
+  alumno_id uuid [not null]
+  fecha_calculo date [not null, note: 'Una vez por día con node-cron, en la zona horaria del alumno (RN-36)']
+  color_final varchar(10) [not null, note: 'RN-37']
+  ind_progreso_peso varchar(10) [not null]
+  ind_cumplimiento_kcal varchar(10) [not null]
+  ind_dias_registrados varchar(10) [not null]
+  ind_frecuencia_pesaje varchar(10) [not null]
+  ind_estabilidad_peso varchar(10) [not null]
+  ind_racha_sin_registro varchar(10) [not null]
+  motivos_json jsonb [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (alumno_id, fecha_calculo) [unique, name: 'uq_semaforo_alumno_fecha']
+  }
+
+  checks {
+    `color_final IN ('verde', 'amarillo', 'rojo', 'gris')` [name: 'chk_semaforo_color']
+  }
+}
+
+// =========================================================
+// AGRUPACIÓN VISUAL (DBDIAGRAM)
+// =========================================================
+
+TableGroup Modulo1_Acceso_y_Perfiles {
+  cuentas
+  refresh_tokens
+  perfiles
+  ficha_contexto
+  vinculos_coach_alumno
+}
+
+TableGroup Modulo2_Contexto_y_Biometria {
+  contextos_energeticos
+  pesajes
+}
+
+TableGroup Modulo3_Catalogo_Alimentos {
+  categorias_porcion
+  alimentos
+  medidas_caseras
+  plato_ingredientes
+}
+
+TableGroup Modulo4_Planes_y_Plantillas {
+  plantillas_plan
+  planes_alimenticios
+  comidas_plan
+  opciones_comida
+  items_opcion_plan
+}
+
+TableGroup Modulo5_Registro_y_Seguimiento {
+  registros_diarios
+  registros_comida
+  ingestas_registradas
+  reemplazos_precargados
+  reemplazos_realizados
+  semaforo_seguimiento
+}
+
+// =========================================================
+// RELACIONES
+// =========================================================
+
+// Módulo 1
+Ref: refresh_tokens.cuenta_id > cuentas.id [delete: cascade]
+Ref: perfiles.cuenta_id - cuentas.id [delete: cascade]
+Ref: ficha_contexto.cuenta_id - perfiles.cuenta_id [delete: cascade]
+Ref: ficha_contexto.tdee_adaptativo_cambiado_por > perfiles.cuenta_id [delete: set null]
+Ref: vinculos_coach_alumno.coach_id > perfiles.cuenta_id [delete: cascade]
+Ref: vinculos_coach_alumno.alumno_id > perfiles.cuenta_id [delete: cascade]
+
+// Módulo 2
+Ref: contextos_energeticos.alumno_id > ficha_contexto.cuenta_id [delete: cascade]
+Ref: contextos_energeticos.autor_id > perfiles.cuenta_id [delete: set null]
+Ref: pesajes.alumno_id > ficha_contexto.cuenta_id [delete: cascade]
+
+// Módulo 3
+Ref: alimentos.categoria_codigo > categorias_porcion.codigo [delete: set null]
+Ref: medidas_caseras.alimento_id > alimentos.id [delete: cascade]
+Ref: plato_ingredientes.plato_id > alimentos.id [delete: cascade]
+Ref: plato_ingredientes.ingrediente_id > alimentos.id [delete: restrict]
+
+// Módulo 4
+Ref: plantillas_plan.coach_id > perfiles.cuenta_id [delete: cascade]
+Ref: planes_alimenticios.alumno_id > ficha_contexto.cuenta_id [delete: cascade]
+Ref: planes_alimenticios.coach_id > perfiles.cuenta_id [delete: set null]
+Ref: planes_alimenticios.contexto_energetico_id > contextos_energeticos.id [delete: restrict]
+Ref: planes_alimenticios.plantilla_origen_id > plantillas_plan.id [delete: set null]
+Ref: comidas_plan.plan_id > planes_alimenticios.id [delete: cascade]
+Ref: opciones_comida.comida_plan_id > comidas_plan.id [delete: cascade]
+Ref: items_opcion_plan.opcion_comida_id > opciones_comida.id [delete: cascade]
+Ref: items_opcion_plan.alimento_id > alimentos.id [delete: restrict]
+Ref: items_opcion_plan.medida_casera_id > medidas_caseras.id [delete: restrict]
+
+// Módulo 5
+Ref: registros_diarios.alumno_id > ficha_contexto.cuenta_id [delete: cascade]
+Ref: registros_comida.registro_diario_id > registros_diarios.id [delete: cascade]
+Ref: registros_comida.comida_plan_id > comidas_plan.id [delete: set null]
+Ref: registros_comida.opcion_comida_id > opciones_comida.id [delete: set null]
+Ref: ingestas_registradas.registro_comida_id > registros_comida.id [delete: cascade]
+Ref: ingestas_registradas.item_opcion_plan_id > items_opcion_plan.id [delete: set null]
+Ref: ingestas_registradas.alimento_id > alimentos.id [delete: restrict]
+Ref: ingestas_registradas.medida_casera_id > medidas_caseras.id [delete: set null]
+
+Ref: reemplazos_precargados.alumno_id > ficha_contexto.cuenta_id [delete: cascade]
+Ref: reemplazos_precargados.coach_id > perfiles.cuenta_id [delete: cascade]
+Ref: reemplazos_precargados.alimento_origen_id > alimentos.id [delete: cascade]
+Ref: reemplazos_precargados.alimento_reemplazo_id > alimentos.id [delete: cascade]
+
+Ref: reemplazos_realizados.ingesta_id - ingestas_registradas.id [delete: cascade]
+Ref: reemplazos_realizados.alimento_origen_id > alimentos.id [delete: restrict]
+Ref: reemplazos_realizados.alimento_reemplazo_id > alimentos.id [delete: restrict]
+
+Ref: semaforo_seguimiento.alumno_id > ficha_contexto.cuenta_id [delete: cascade]
