@@ -1,0 +1,10 @@
+packages:
+  - mobile
+  - backend
+  - shared
+
+# React Native y Metro funcionan mejor con node_modules sin enlaces simbólicos anidados.
+nodeLinker: hoisted
+
+allowBuilds:
+  bcrypt: true
