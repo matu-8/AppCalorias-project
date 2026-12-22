@@ -43,7 +43,7 @@ describe('registro', () => {
     expect(c.password).toEqual(['Contraseña corta']);
   });
 
-  test.each(['ab', 'juan perez', 'juan-perez', 'a'.repeat(31)])(
+  test.each(['ab', 'juan perez', 'juan-perez', 'a'.repeat(21)])(
     'rechaza el usuario "%s", fuera del patrón de la base',
     (username) => {
       const c = errores(RegistroEntrada.safeParse({ ...registroValido, username }));

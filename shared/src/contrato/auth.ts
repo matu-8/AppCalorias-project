@@ -23,7 +23,7 @@ export const NombreUsuario = z
   .string({ error: 'Elegí un usuario' })
   .trim()
   .toLowerCase()
-  .regex(/^[a-z0-9._]{3,30}$/, 'De 3 a 30 caracteres: letras, números, punto o guion bajo');
+  .regex(/^[a-z0-9._]{3,20}$/, 'De 3 a 20 caracteres: letras, números, punto o guion bajo');
 
 /** Email: se guarda sin espacios y en minúsculas. */
 export const Email = z

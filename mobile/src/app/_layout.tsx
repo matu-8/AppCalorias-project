@@ -9,10 +9,11 @@ import {
   useFonts,
 } from '@expo-google-fonts/bricolage-grotesque';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { escucharCierreDeSesion } from '../lib/api.ts';
 import { clienteQuery } from '../lib/query.ts';
 import { ProveedorTema, useColores } from '../theme/ProveedorTema.tsx';
 
@@ -46,6 +47,18 @@ export default function RootLayout() {
 
 function Pantallas() {
   const { fondo } = useColores();
+  const router = useRouter();
+
+  // Si la sesión vence y no se puede renovar, vuelve al login.
+  useEffect(
+    () =>
+      escucharCierreDeSesion(() => {
+        clienteQuery.clear();
+        router.replace('/acceso');
+      }),
+    [router],
+  );
+
   return (
     <>
       <StatusBar style="auto" />
