@@ -26,7 +26,7 @@ export interface TextoProps extends TextProps {
  */
 export function Texto({ peso = 400, tono = 'texto', className = '', style, ...props }: TextoProps) {
   const tamano = TAMANO.test(className) ? '' : 'text-base';
-  // La fuente va por estilo y no con las clases font-bricolage-*: en Android, Nativewind pasa el nombre
-  // de la familia con comillas y el sistema no la encuentra (cae en Roboto).
+  // La fuente va por estilo (fuentes[peso]): una sola fuente de verdad en colores.ts, sin depender de
+  // cómo Nativewind resuelve las variables de las clases font-bricolage-*.
   return <Text className={`${TONOS[tono]} ${tamano} ${className}`} style={[{ fontFamily: fuentes[peso] }, style]} {...props} />;
 }
