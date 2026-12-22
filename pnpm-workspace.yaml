@@ -6,5 +6,8 @@ packages:
 # React Native y Metro funcionan mejor con node_modules sin enlaces simbólicos anidados.
 nodeLinker: hoisted
 
+# Paquetes que pueden correr scripts al instalarse. @parcel/watcher (lo usa Jest) trae
+# binarios ya compilados, así que no necesita su script.
 allowBuilds:
   bcrypt: true
+  "@parcel/watcher": false

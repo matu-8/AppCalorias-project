@@ -1,5 +1,5 @@
-import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { describe, expect, test } from '@jest/globals';
+import type { ZodError } from 'zod';
 import {
   CrearPesajeEntrada,
   CrearVinculoEntrada,
@@ -17,8 +17,8 @@ import {
 } from './index.ts';
 
 /** Mensajes de error de un parseo fallido, agrupados por campo. */
-function errores(resultado: { success: boolean; error?: import('zod').ZodError }) {
-  assert.equal(resultado.success, false, 'se esperaba que fallara');
+function errores(resultado: { success: boolean; error?: ZodError }) {
+  expect(resultado.success).toBe(false);
   return errorDeValidacion(resultado.error!).error.campos ?? {};
 }
 
@@ -34,40 +34,41 @@ const registroValido = {
 describe('registro', () => {
   test('acepta un registro válido y normaliza usuario y email', () => {
     const r = RegistroEntrada.parse({ ...registroValido, username: ' Juan.Perez ', email: ' Juan@Mail.COM ' });
-    assert.equal(r.username, 'juan.perez');
-    assert.equal(r.email, 'juan@mail.com');
+    expect(r.username).toBe('juan.perez');
+    expect(r.email).toBe('juan@mail.com');
   });
 
   test('contraseña de menos de 8 caracteres: "Contraseña corta"', () => {
     const c = errores(RegistroEntrada.safeParse({ ...registroValido, password: 'abc1234' }));
-    assert.deepEqual(c.password, ['Contraseña corta']);
+    expect(c.password).toEqual(['Contraseña corta']);
   });
 
-  test('rechaza usuarios fuera del patrón de la base', () => {
-    for (const username of ['ab', 'juan perez', 'juan-perez', 'a'.repeat(31)]) {
+  test.each(['ab', 'juan perez', 'juan-perez', 'a'.repeat(31)])(
+    'rechaza el usuario "%s", fuera del patrón de la base',
+    (username) => {
       const c = errores(RegistroEntrada.safeParse({ ...registroValido, username }));
-      assert.ok(c.username, username);
-    }
-  });
+      expect(c.username).toBeDefined();
+    },
+  );
 
   test('rechaza email inválido, nombre vacío y rol desconocido', () => {
     const c = errores(
       RegistroEntrada.safeParse({ ...registroValido, email: 'juan@', firstname: '  ', role: 'admin' }),
     );
-    assert.deepEqual(c.email, ['Email inválido']);
-    assert.deepEqual(c.firstname, ['Ingresá tu nombre']);
-    assert.deepEqual(c.role, ['Elegí alumno o coach']);
+    expect(c.email).toEqual(['Email inválido']);
+    expect(c.firstname).toEqual(['Ingresá tu nombre']);
+    expect(c.role).toEqual(['Elegí alumno o coach']);
   });
 });
 
 describe('login y disponibilidad', () => {
   test('el login no aplica la regla de largo de la contraseña', () => {
-    assert.ok(LoginEntrada.safeParse({ email: 'juan@mail.com', password: 'x' }).success);
+    expect(LoginEntrada.safeParse({ email: 'juan@mail.com', password: 'x' }).success).toBe(true);
   });
 
   test('disponibilidad pide al menos un campo', () => {
-    assert.equal(DisponibilidadConsulta.safeParse({}).success, false);
-    assert.ok(DisponibilidadConsulta.safeParse({ username: 'juan.perez' }).success);
+    expect(DisponibilidadConsulta.safeParse({}).success).toBe(false);
+    expect(DisponibilidadConsulta.safeParse({ username: 'juan.perez' }).success).toBe(true);
   });
 });
 
@@ -84,7 +85,7 @@ const onboardingValido = {
 
 describe('onboarding', () => {
   test('acepta el modo A', () => {
-    assert.ok(OnboardingEntrada.safeParse(onboardingValido).success);
+    expect(OnboardingEntrada.safeParse(onboardingValido).success).toBe(true);
   });
 
   test('acepta el ejemplo del modo B: 98 → 92 kg al 0.5 %', () => {
@@ -92,39 +93,36 @@ describe('onboarding', () => {
       ...onboardingValido,
       objetivo: { modo: 'modo_b', peso_objetivo_kg: 92, ritmo_pct: 0.5 },
     });
-    assert.ok(r.success);
+    expect(r.success).toBe(true);
   });
 
   test('sin sexo biológico no avanza (RN-41)', () => {
     const { sexo: _, ...sinSexo } = onboardingValido;
     const c = errores(OnboardingEntrada.safeParse(sinSexo));
-    assert.deepEqual(c.sexo, ['Elegí tu sexo biológico']);
+    expect(c.sexo).toEqual(['Elegí tu sexo biológico']);
   });
 
   test('rechaza menores de 18 años (RN-04)', () => {
     const hace17 = `${new Date().getUTCFullYear() - 17}-01-01`;
     const c = errores(OnboardingEntrada.safeParse({ ...onboardingValido, fecha_nacimiento: hace17 }));
-    assert.ok(c.fecha_nacimiento);
+    expect(c.fecha_nacimiento).toBeDefined();
   });
 
-  test('ritmos permitidos: bajar 0.5–1 %, subir 0.25–0.5 % (RN-08)', () => {
-    const casos: [number, number, boolean][] = [
-      [92, 0.5, true],
-      [92, 1, true],
-      [92, 0.25, false],
-      [92, 1.2, false],
-      [104, 0.25, true],
-      [104, 0.5, true],
-      [104, 0.75, false],
-    ];
-    for (const [peso_objetivo_kg, ritmo_pct, valido] of casos) {
-      const r = OnboardingEntrada.safeParse({
-        ...onboardingValido,
-        objetivo: { modo: 'modo_b', peso_objetivo_kg, ritmo_pct },
-      });
-      assert.equal(r.success, valido, `${peso_objetivo_kg} kg al ${ritmo_pct} %`);
-      if (!valido) assert.ok(errores(r)['objetivo.ritmo_pct']);
-    }
+  test.each([
+    [92, 0.5, true],
+    [92, 1, true],
+    [92, 0.25, false],
+    [92, 1.2, false],
+    [104, 0.25, true],
+    [104, 0.5, true],
+    [104, 0.75, false],
+  ])('ritmos permitidos (RN-08): de 98 a %d kg al %d %% → válido: %s', (peso_objetivo_kg, ritmo_pct, valido) => {
+    const r = OnboardingEntrada.safeParse({
+      ...onboardingValido,
+      objetivo: { modo: 'modo_b', peso_objetivo_kg, ritmo_pct },
+    });
+    expect(r.success).toBe(valido);
+    if (!valido) expect(errores(r)['objetivo.ritmo_pct']).toBeDefined();
   });
 
   test('modo B con el mismo peso pide elegir mantenimiento', () => {
@@ -134,7 +132,7 @@ describe('onboarding', () => {
         objetivo: { modo: 'modo_b', peso_objetivo_kg: 98, ritmo_pct: 0.5 },
       }),
     );
-    assert.deepEqual(c['objetivo.peso_objetivo_kg'], ['Para mantener tu peso elegí Mantenimiento']);
+    expect(c['objetivo.peso_objetivo_kg']).toEqual(['Para mantener tu peso elegí Mantenimiento']);
   });
 
   test('rechaza niveles de actividad y objetivos que no existen', () => {
@@ -145,29 +143,27 @@ describe('onboarding', () => {
         objetivo: { modo: 'modo_a', tipo_dieta: 'deficit_extremo' },
       }),
     );
-    assert.ok(c.nivel_actividad);
-    assert.ok(c['objetivo.tipo_dieta']);
+    expect(c.nivel_actividad).toBeDefined();
+    expect(c['objetivo.tipo_dieta']).toBeDefined();
   });
 });
 
 describe('edadEnAnios', () => {
   test('cuenta si ya cumplió en el año', () => {
-    assert.equal(edadEnAnios('1983-05-10', '2026-05-09'), 42);
-    assert.equal(edadEnAnios('1983-05-10', '2026-05-10'), 43);
-    assert.equal(edadEnAnios('2008-12-22', '2026-12-21'), 17);
-    assert.equal(edadEnAnios('2008-12-21', '2026-12-21'), 18);
+    expect(edadEnAnios('1983-05-10', '2026-05-09')).toBe(42);
+    expect(edadEnAnios('1983-05-10', '2026-05-10')).toBe(43);
+    expect(edadEnAnios('2008-12-22', '2026-12-21')).toBe(17);
+    expect(edadEnAnios('2008-12-21', '2026-12-21')).toBe(18);
   });
 });
 
 describe('vínculo', () => {
   test('normaliza el código de cliente', () => {
-    assert.equal(CrearVinculoEntrada.parse({ client_code: ' nf-1234-ab ' }).client_code, 'NF-1234-AB');
+    expect(CrearVinculoEntrada.parse({ client_code: ' nf-1234-ab ' }).client_code).toBe('NF-1234-AB');
   });
 
-  test('rechaza códigos con otro formato', () => {
-    for (const client_code of ['NF-123-AB', 'NF-1234-A1', 'XX-1234-AB']) {
-      assert.equal(CrearVinculoEntrada.safeParse({ client_code }).success, false, client_code);
-    }
+  test.each(['NF-123-AB', 'NF-1234-A1', 'XX-1234-AB'])('rechaza el código "%s"', (client_code) => {
+    expect(CrearVinculoEntrada.safeParse({ client_code }).success).toBe(false);
   });
 });
 
@@ -179,21 +175,21 @@ describe('pesajes', () => {
   };
 
   test('acepta un pesaje con fecha y zona', () => {
-    assert.ok(CrearPesajeEntrada.safeParse(pesaje).success);
+    expect(CrearPesajeEntrada.safeParse(pesaje).success).toBe(true);
   });
 
   test('exige client_sync_id, peso positivo y fecha con zona', () => {
     const c = errores(
       CrearPesajeEntrada.safeParse({ client_sync_id: '123', peso_kg: 0, registrado_at: '2026-12-21' }),
     );
-    assert.ok(c.client_sync_id);
-    assert.ok(c.peso_kg);
-    assert.ok(c.registrado_at);
+    expect(c.client_sync_id).toBeDefined();
+    expect(c.peso_kg).toBeDefined();
+    expect(c.registrado_at).toBeDefined();
   });
 
   test('el rango de fechas tiene que estar en orden', () => {
-    assert.equal(ListarPesajesConsulta.safeParse({ desde: '2026-12-21', hasta: '2026-12-01' }).success, false);
-    assert.ok(ListarPesajesConsulta.safeParse({ desde: '2026-12-01' }).success);
+    expect(ListarPesajesConsulta.safeParse({ desde: '2026-12-21', hasta: '2026-12-01' }).success).toBe(false);
+    expect(ListarPesajesConsulta.safeParse({ desde: '2026-12-01' }).success).toBe(true);
   });
 });
 
@@ -201,13 +197,13 @@ describe('errores y rutas', () => {
   test('errorDeValidacion respeta el formato único', () => {
     const r = RegistroEntrada.safeParse({});
     const cuerpo = errorDeValidacion(r.error!);
-    assert.ok(RespuestaError.safeParse(cuerpo).success);
-    assert.equal(cuerpo.error.codigo, 'VALIDACION');
-    assert.equal(ESTADO_HTTP[cuerpo.error.codigo], 400);
+    expect(RespuestaError.safeParse(cuerpo).success).toBe(true);
+    expect(cuerpo.error.codigo).toBe('VALIDACION');
+    expect(ESTADO_HTTP[cuerpo.error.codigo]).toBe(400);
   });
 
   test('rellenarRuta reemplaza los parámetros', () => {
-    assert.equal(rellenarRuta(RUTAS.pesaje, { alumno_id: 'a1', pesaje_id: 'p2' }), '/alumnos/a1/pesajes/p2');
-    assert.throws(() => rellenarRuta(RUTAS.pesajes));
+    expect(rellenarRuta(RUTAS.pesaje, { alumno_id: 'a1', pesaje_id: 'p2' })).toBe('/alumnos/a1/pesajes/p2');
+    expect(() => rellenarRuta(RUTAS.pesajes)).toThrow();
   });
 });

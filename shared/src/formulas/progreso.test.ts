@@ -1,6 +1,5 @@
 // Casos de la pestaña "Progreso hacia el objetivo", sección 5.
-import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { describe, expect, test } from '@jest/globals';
 import { sumarDias } from './contexto-energetico.ts';
 import {
   alfaEfectivo,
@@ -15,9 +14,9 @@ import {
 } from './progreso.ts';
 
 const igual = (real: number | null | undefined, esperado: number, decimales = 3) => {
-  assert.ok(real !== null && real !== undefined);
+  expect(real).toEqual(expect.any(Number));
   const f = 10 ** decimales;
-  assert.equal(Math.round(real * f) / f, esperado);
+  expect(Math.round(real! * f) / f).toBe(esperado);
 };
 
 /** Día N del ejemplo como fecha: el día 1 es el 1 de enero de 2026. */
@@ -33,10 +32,7 @@ describe('1. tendencia: primera tabla (pesajes casi diarios)', () => {
   });
 
   test('98.000, 97.940, 97.913, 97.832', () => {
-    assert.deepEqual(
-      serie.map((p) => Math.round(p.tendencia_kg * 1000) / 1000),
-      [98, 97.94, 97.913, 97.832],
-    );
+    expect(serie.map((p) => Math.round(p.tendencia_kg * 1000) / 1000)).toEqual([98, 97.94, 97.913, 97.832]);
   });
 
   test('el día 3, sin pesaje, la tendencia no cambia: 97.940', () => {
@@ -54,10 +50,7 @@ describe('1. tendencia: segunda tabla (semanales y uno intermedio)', () => {
   });
 
   test('98.000, 97.635, 97.251, 97.096, 96.935', () => {
-    assert.deepEqual(
-      serie.map((p) => Math.round(p.tendencia_kg * 1000) / 1000),
-      [98, 97.635, 97.251, 97.096, 96.935],
-    );
+    expect(serie.map((p) => Math.round(p.tendencia_kg * 1000) / 1000)).toEqual([98, 97.635, 97.251, 97.096, 96.935]);
   });
 
   test('2. ritmo real el día 22: (96.935 − 97.635) / 2 = −0.35 kg/semana', () => {
@@ -72,7 +65,7 @@ describe('varios pesajes el mismo día (RN-27)', () => {
       { fecha: dia(2), peso_kg: 97.4 },
       { fecha: dia(2), peso_kg: 99 },
     ]);
-    assert.equal(serie.length, 2);
+    expect(serie.length).toBe(2);
     igual(serie[1]!.tendencia_kg, 97.94);
   });
 
@@ -89,17 +82,17 @@ describe('varios pesajes el mismo día (RN-27)', () => {
 describe('2. ritmo real: requisitos (RN-38)', () => {
   test('con menos de 3 pesajes no se calcula', () => {
     const serie = calcularTendencias(pesajes([[1, 98], [15, 97]]));
-    assert.equal(calcularRitmoReal(serie, dia(15)), null);
+    expect(calcularRitmoReal(serie, dia(15))).toBe(null);
   });
 
   test('si los pesajes no cubren 14 días no se calcula', () => {
     const serie = calcularTendencias(pesajes([[1, 98], [5, 97.8], [10, 97.5]]));
-    assert.equal(calcularRitmoReal(serie, dia(14)), null);
+    expect(calcularRitmoReal(serie, dia(14))).toBe(null);
   });
 
   test('con pesajes semanales se puede desde la tercera semana', () => {
     const serie = calcularTendencias(pesajes([[1, 98], [8, 97.3], [15, 96.9]]));
-    assert.notEqual(calcularRitmoReal(serie, dia(15)), null);
+    expect(calcularRitmoReal(serie, dia(15))).not.toBe(null);
   });
 
   test('no usa pesajes posteriores a hoy', () => {
@@ -114,39 +107,39 @@ describe('3. progreso: inicial 98 kg, meta 92 kg, tendencia 95.6 kg', () => {
   const p = calcularProgreso(98, 92, 95.6);
 
   test('40 % y faltan 3.6 kg (−3.6)', () => {
-    assert.equal(p.tipo, 'hacia_meta');
+    expect(p.tipo).toBe('hacia_meta');
     if (p.tipo !== 'hacia_meta') return;
     igual(p.progreso_pct, 40, 6);
     igual(p.barra_pct, 40, 6);
     igual(p.kg_restantes, -3.6, 6);
-    assert.equal(p.retroceso, false);
-    assert.equal(p.meta_alcanzada, false);
+    expect(p.retroceso).toBe(false);
+    expect(p.meta_alcanzada).toBe(false);
   });
 
   test('retroceso: barra en 0 %', () => {
     const r = calcularProgreso(98, 92, 99);
-    assert.ok(r.tipo === 'hacia_meta' && r.retroceso && r.barra_pct === 0);
+    expect(r.tipo === 'hacia_meta' && r.retroceso && r.barra_pct === 0).toBe(true);
   });
 
   test('pasó la meta: barra en 100 % y meta alcanzada', () => {
     const r = calcularProgreso(98, 92, 91.5);
-    assert.ok(r.tipo === 'hacia_meta' && r.meta_alcanzada && r.barra_pct === 100);
+    expect(r.tipo === 'hacia_meta' && r.meta_alcanzada && r.barra_pct === 100).toBe(true);
   });
 
   test('subir de peso también funciona', () => {
     const r = calcularProgreso(60, 64, 61);
-    assert.ok(r.tipo === 'hacia_meta');
+    expect(r.tipo === 'hacia_meta').toBe(true);
     if (r.tipo === 'hacia_meta') igual(r.progreso_pct, 25, 6);
   });
 
   test('mantenimiento: sin barra, "Dentro del rango" hasta 1 kg', () => {
-    assert.deepEqual(calcularProgreso(80, 80, 80.9), {
+    expect(calcularProgreso(80, 80, 80.9)).toEqual({
       tipo: 'mantenimiento',
       kg_restantes: 80 - 80.9,
       dentro_del_rango: true,
     });
     const fuera = calcularProgreso(80, 80, 81.5);
-    assert.ok(fuera.tipo === 'mantenimiento' && !fuera.dentro_del_rango);
+    expect(fuera.tipo === 'mantenimiento' && !fuera.dentro_del_rango).toBe(true);
   });
 });
 
@@ -154,42 +147,42 @@ describe('4. fecha estimada de llegada', () => {
   test('−3.6 kg a −0.5 kg/semana: 7.2 semanas (50 días)', () => {
     const l = calcularLlegada(-3.6, -0.5, '2026-01-01');
     igual(l?.semanas_restantes, 7.2, 6);
-    assert.equal(l?.fecha_estimada, sumarDias('2026-01-01', 50));
+    expect(l?.fecha_estimada).toBe(sumarDias('2026-01-01', 50));
   });
 
   test('si el ritmo va en contra no se estima', () => {
-    assert.equal(calcularLlegada(-3.6, 0.3, '2026-01-01'), null);
+    expect(calcularLlegada(-3.6, 0.3, '2026-01-01')).toBe(null);
   });
 
   test('con menos de 0.05 kg por semana no se estima', () => {
-    assert.equal(calcularLlegada(-3.6, -0.04, '2026-01-01'), null);
-    assert.notEqual(calcularLlegada(-3.6, -0.05, '2026-01-01'), null);
+    expect(calcularLlegada(-3.6, -0.04, '2026-01-01')).toBe(null);
+    expect(calcularLlegada(-3.6, -0.05, '2026-01-01')).not.toBe(null);
   });
 
   test('sin ritmo real no se estima', () => {
-    assert.equal(calcularLlegada(-3.6, null, '2026-01-01'), null);
+    expect(calcularLlegada(-3.6, null, '2026-01-01')).toBe(null);
   });
 });
 
 describe('4. comparación con la fecha del plan (modo B)', () => {
   const plan = '2026-03-01';
   test('7 días antes o más: adelantado', () => {
-    assert.equal(compararConPlan(sumarDias(plan, -7), plan), 'adelantado');
-    assert.equal(compararConPlan(sumarDias(plan, -30), plan), 'adelantado');
+    expect(compararConPlan(sumarDias(plan, -7), plan)).toBe('adelantado');
+    expect(compararConPlan(sumarDias(plan, -30), plan)).toBe('adelantado');
   });
   test('entre 7 días antes y 7 después: en camino', () => {
-    assert.equal(compararConPlan(sumarDias(plan, -6), plan), 'en_camino');
-    assert.equal(compararConPlan(plan, plan), 'en_camino');
-    assert.equal(compararConPlan(sumarDias(plan, 7), plan), 'en_camino');
+    expect(compararConPlan(sumarDias(plan, -6), plan)).toBe('en_camino');
+    expect(compararConPlan(plan, plan)).toBe('en_camino');
+    expect(compararConPlan(sumarDias(plan, 7), plan)).toBe('en_camino');
   });
   test('más de 7 días después: atrasado', () => {
-    assert.equal(compararConPlan(sumarDias(plan, 8), plan), 'atrasado');
+    expect(compararConPlan(sumarDias(plan, 8), plan)).toBe('atrasado');
   });
 });
 
 describe('diasEntre', () => {
   test('cuenta días de calendario', () => {
-    assert.equal(diasEntre('2026-01-01', '2026-01-22'), 21);
-    assert.equal(diasEntre('2026-03-01', '2026-02-27'), -2);
+    expect(diasEntre('2026-01-01', '2026-01-22')).toBe(21);
+    expect(diasEntre('2026-03-01', '2026-02-27')).toBe(-2);
   });
 });
