@@ -31,6 +31,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (fuentesListas || errorFuentes) SplashScreen.hideAsync();
+    // Sin este aviso, una fuente que no carga pasa desapercibida: la app sigue con la letra del sistema.
+    if (errorFuentes) console.warn('No se pudo cargar Bricolage Grotesque:', errorFuentes.message);
   }, [fuentesListas, errorFuentes]);
 
   // Si la fuente no carga, la app sigue con la del sistema en lugar de quedarse en la pantalla de inicio.
