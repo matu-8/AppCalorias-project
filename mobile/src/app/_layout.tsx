@@ -9,10 +9,11 @@ import {
   useFonts,
 } from '@expo-google-fonts/bricolage-grotesque';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { escucharCierreDeSesion } from '../lib/api.ts';
 import { clienteQuery } from '../lib/query.ts';
 import { ProveedorTema, useColores } from '../theme/ProveedorTema.tsx';
 
@@ -30,6 +31,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (fuentesListas || errorFuentes) SplashScreen.hideAsync();
+    // Sin este aviso, una fuente que no carga pasa desapercibida: la app sigue con la letra del sistema.
+    if (errorFuentes) console.warn('No se pudo cargar Bricolage Grotesque:', errorFuentes.message);
   }, [fuentesListas, errorFuentes]);
 
   // Si la fuente no carga, la app sigue con la del sistema en lugar de quedarse en la pantalla de inicio.
@@ -46,6 +49,18 @@ export default function RootLayout() {
 
 function Pantallas() {
   const { fondo } = useColores();
+  const router = useRouter();
+
+  // Si la sesión vence y no se puede renovar, vuelve al login.
+  useEffect(
+    () =>
+      escucharCierreDeSesion(() => {
+        clienteQuery.clear();
+        router.replace('/acceso');
+      }),
+    [router],
+  );
+
   return (
     <>
       <StatusBar style="auto" />

@@ -65,7 +65,7 @@ A todas les pueden tocar además `VALIDACION`, `NO_AUTENTICADO`, `TOKEN_VENCIDO`
 
 ## Reglas que valida el esquema
 
-- **Registro:** usuario `^[a-z0-9._]{3,30}$` (se pasa a minúsculas), email válido (minúsculas), contraseña de 8 a 72 caracteres ("Contraseña corta"), nombre y apellido de 1 a 120.
+- **Registro:** usuario `^[a-z0-9._]{3,20}$` (se pasa a minúsculas), email válido (minúsculas), contraseña de 8 a 72 caracteres ("Contraseña corta"), nombre y apellido de 1 a 120.
 - **Onboarding:** sexo obligatorio (RN-41); 18 años o más (RN-04); altura y peso mayores que 0; nivel de actividad de la tabla de Fórmulas 2.5 (RN-40); objetivo modo A (tipo de dieta) o modo B (peso objetivo y ritmo: bajar 0.5 a 1 %, subir 0.25 a 0.5 %, RN-08). En el modo B la fecha no se manda: se estima (RN-07).
 - **Vínculo:** código `NF-1234-AB` (se acepta en minúsculas).
 - **Pesajes:** `client_sync_id` obligatorio, peso mayor que 0, fecha y hora con zona.

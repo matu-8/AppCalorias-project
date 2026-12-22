@@ -100,12 +100,12 @@ Las fórmulas viven en `shared/` y cada una tiene tests. Las secciones "Ejemplos
 ## Diseño (para la app)
 
 - **Tema**: `mobile/src/theme/colores.ts` es la única fuente de colores, radios y fuente. `mobile/src/global.css` repite los valores del modo claro (`@theme` y `:root`) y un test verifica que coincidan. `ProveedorTema` cambia los colores según el modo del celular.
-- **En las pantallas**: clases por función, nunca colores escritos a mano: `bg-fondo`, `text-texto`, `text-texto-secundario`, `bg-principal`, `text-sobre-principal`, `border-borde-campo`, `rounded-tarjeta`, `rounded-control`. Para lo que no acepta clases (tinte del blur, barra de estado, degradados): `useColores()`. Texto con el componente `Texto` (fuente y color ya puestos).
-- Tipografía: Bricolage Grotesque, una familia por peso (`font-bricolage-400` … `font-bricolage-800`).
+- **En las pantallas**: clases por función, nunca colores escritos a mano: `bg-fondo`, `text-texto`, `text-texto-secundario`, `bg-principal`, `text-sobre-principal`, `border-borde-campo`, `rounded-tarjeta`, `rounded-control`. Para lo que no acepta clases (tinte del blur, barra de estado, degradados): `useColores()`. Texto con el componente `Texto` (fuente y color ya puestos; el color se cambia con `tono`, no con clases `text-<color>`).
+- Tipografía: Bricolage Grotesque, una familia por peso. Se elige con `peso` en `Texto` (o `fuentes[peso]` en un `style`).
 - Paleta claro: fondo `#E8F1F2`, texto `#001A23`, texto secundario `#31493C`, principal `#097463`, acento `#8BCFAD`, manchas `#7A9E7E`, error `#A3271C`.
 - Paleta oscuro: fondo `#001A23`, texto `#E8F1F2`, texto secundario `#B3C9C4`, principal `#8BCFAD`, acento `#097463`, manchas `#7A9E7E`, error `#FF8A7A`.
 - Tarjetas de vidrio (blur + borde sutil + granulado fino que no pasa por los campos), radio 26; campos y botones con radio 13.
-- Nativewind v5 (Tailwind 4). En nativo no soporta grid, fixed, sticky, blur-* ni gradientes: usar expo-blur, expo-linear-gradient y Reanimated. Contraste mínimo WCAG: 4.5:1 en texto (el test del tema lo verifica).
+- Nativewind v5 (Tailwind 4). Reemplaza los imports de `react-native` de las dependencias por su versión con className; esa versión no trae `AssetRegistry`, así que `metro.config.mjs` deja a expo-asset con el react-native original (sin eso no cargan las fuentes). En nativo no soporta grid, fixed, sticky, blur-* ni gradientes: usar expo-blur, expo-linear-gradient y Reanimated. Contraste mínimo WCAG: 4.5:1 en texto (el test del tema lo verifica).
 
 ## Fuera de la versión 1
 

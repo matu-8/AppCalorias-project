@@ -1,23 +1,32 @@
 import { Text, type TextProps } from 'react-native';
+import { fuentes } from '../theme/colores.ts';
 
-const PESOS = {
-  400: 'font-bricolage-400',
-  500: 'font-bricolage-500',
-  600: 'font-bricolage-600',
-  700: 'font-bricolage-700',
-  800: 'font-bricolage-800',
+const TONOS = {
+  texto: 'text-texto',
+  secundario: 'text-texto-secundario',
+  principal: 'text-principal',
+  sobrePrincipal: 'text-sobre-principal',
+  error: 'text-error',
 } as const;
+
+/** ¿La clase ya trae un tamaño de letra? (text-xs … text-9xl o text-[15px]) */
+const TAMANO = /(^|\s)text-(xs|sm|base|lg|\d*xl|\[\d)/;
 
 export interface TextoProps extends TextProps {
   /** Peso de Bricolage Grotesque. Por defecto 400. */
-  peso?: keyof typeof PESOS;
+  peso?: keyof typeof fuentes;
+  /** Color del tema. Por defecto `texto`. No uses clases text-<color>: dos colores compiten y gana cualquiera. */
+  tono?: keyof typeof TONOS;
   className?: string;
 }
 
 /**
- * Text de React Native con la fuente y el color del tema ya puestos.
- * Las clases que se pasen se agregan al final, así pueden cambiar el color o el tamaño.
+ * Text de React Native con la fuente y el color del tema ya puestos. Las clases que se pasen se
+ * agregan (tamaño, interlineado, márgenes); si no traen tamaño, usa 16 (`text-base`).
  */
-export function Texto({ peso = 400, className = '', ...props }: TextoProps) {
-  return <Text className={`${PESOS[peso]} text-base text-texto ${className}`} {...props} />;
+export function Texto({ peso = 400, tono = 'texto', className = '', style, ...props }: TextoProps) {
+  const tamano = TAMANO.test(className) ? '' : 'text-base';
+  // La fuente va por estilo (fuentes[peso]): una sola fuente de verdad en colores.ts, sin depender de
+  // cómo Nativewind resuelve las variables de las clases font-bricolage-*.
+  return <Text className={`${TONOS[tono]} ${tamano} ${className}`} style={[{ fontFamily: fuentes[peso] }, style]} {...props} />;
 }
