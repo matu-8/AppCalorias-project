@@ -12,11 +12,14 @@ const LADO_TEXTURA = 128;
 /**
  * Granulado fino de la tarjeta de vidrio: una textura que se repite, con huecos donde están los campos
  * (en la maqueta, "granulado que no pasa por los campos"). La opacidad la pone quien lo usa.
+ *
+ * `alto`: el de la vista más alta. En Android el SVG no se redibuja cuando la tarjeta crece, así que se
+ * dibuja de entrada con el alto máximo y la tarjeta (overflow hidden) recorta lo que sobra.
  */
-export function Granulado({ huecos, id }: { huecos: Rect[]; id: string }) {
+export function Granulado({ huecos, id, alto }: { huecos: Rect[]; id: string; alto: number }) {
   const modo = useModo();
   return (
-    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg width="100%" height={alto} style={styles.svg} pointerEvents="none">
       <Defs>
         <Pattern id={`${id}-textura`} patternUnits="userSpaceOnUse" width={LADO_TEXTURA} height={LADO_TEXTURA}>
           <Image href={GRANO[modo]} width={LADO_TEXTURA} height={LADO_TEXTURA} />
@@ -32,3 +35,7 @@ export function Granulado({ huecos, id }: { huecos: Rect[]; id: string }) {
     </Svg>
   );
 }
+
+const styles = StyleSheet.create({
+  svg: { position: 'absolute', top: 0, left: 0, right: 0 },
+});

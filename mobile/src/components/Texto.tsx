@@ -1,12 +1,5 @@
 import { Text, type TextProps } from 'react-native';
-
-const PESOS = {
-  400: 'font-bricolage-400',
-  500: 'font-bricolage-500',
-  600: 'font-bricolage-600',
-  700: 'font-bricolage-700',
-  800: 'font-bricolage-800',
-} as const;
+import { fuentes } from '../theme/colores.ts';
 
 const TONOS = {
   texto: 'text-texto',
@@ -21,7 +14,7 @@ const TAMANO = /(^|\s)text-(xs|sm|base|lg|\d*xl|\[\d)/;
 
 export interface TextoProps extends TextProps {
   /** Peso de Bricolage Grotesque. Por defecto 400. */
-  peso?: keyof typeof PESOS;
+  peso?: keyof typeof fuentes;
   /** Color del tema. Por defecto `texto`. No uses clases text-<color>: dos colores compiten y gana cualquiera. */
   tono?: keyof typeof TONOS;
   className?: string;
@@ -31,7 +24,9 @@ export interface TextoProps extends TextProps {
  * Text de React Native con la fuente y el color del tema ya puestos. Las clases que se pasen se
  * agregan (tamaño, interlineado, márgenes); si no traen tamaño, usa 16 (`text-base`).
  */
-export function Texto({ peso = 400, tono = 'texto', className = '', ...props }: TextoProps) {
+export function Texto({ peso = 400, tono = 'texto', className = '', style, ...props }: TextoProps) {
   const tamano = TAMANO.test(className) ? '' : 'text-base';
-  return <Text className={`${PESOS[peso]} ${TONOS[tono]} ${tamano} ${className}`} {...props} />;
+  // La fuente va por estilo y no con las clases font-bricolage-*: en Android, Nativewind pasa el nombre
+  // de la familia con comillas y el sistema no la encuentra (cae en Roboto).
+  return <Text className={`${TONOS[tono]} ${tamano} ${className}`} style={[{ fontFamily: fuentes[peso] }, style]} {...props} />;
 }

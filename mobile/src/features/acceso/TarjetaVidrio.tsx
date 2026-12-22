@@ -2,7 +2,7 @@ import { BlurView } from 'expo-blur';
 import type { ComponentRef, ReactNode, RefObject } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { radios } from '../../theme/colores.ts';
-import { useColores } from '../../theme/ProveedorTema.tsx';
+import { useColores, useModo } from '../../theme/ProveedorTema.tsx';
 import { BLUR_TARJETA } from './diseno.ts';
 
 /**
@@ -19,10 +19,13 @@ export function TarjetaVidrio({
   children: ReactNode;
 }) {
   const { superficie, borde } = useColores();
+  const modo = useModo();
   return (
     <View style={[styles.tarjeta, { borderColor: borde }]}>
       <BlurView
         intensity={BLUR_TARJETA}
+        // Sin tinte, en Android el blur aclara todo y en modo oscuro la tarjeta queda gris clara.
+        tint={modo === 'oscuro' ? 'dark' : 'light'}
         blurTarget={objetivoBlur}
         // En Android 12 o más hace blur real; en versiones anteriores queda solo la capa translúcida.
         blurMethod={Platform.OS === 'android' ? 'dimezisBlurViewSdk31Plus' : undefined}

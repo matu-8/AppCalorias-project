@@ -2,6 +2,7 @@ import { useState, type ComponentRef, type Ref } from 'react';
 import { TextInput, View, type TextInputProps } from 'react-native';
 import { useHueco } from './huecos.tsx';
 import { useColores } from '../theme/ProveedorTema.tsx';
+import { fuentes } from '../theme/colores.ts';
 import { Texto } from './Texto.tsx';
 import { Tilde } from './Tilde.tsx';
 
@@ -66,11 +67,11 @@ export function Campo({
             setEnfocado(false);
             onBlur?.(e);
           }}
-          className={`h-12 rounded-control border bg-campo pl-3.5 pr-11 font-bricolage-400 text-[15px] text-texto ${
+          className={`h-12 rounded-control border bg-campo pl-3.5 pr-11 text-[15px] text-texto ${
             enfocado ? 'border-principal' : 'border-borde-campo'
           }`}
-          // El anillo de foco lo dibuja el campo; sin esto, en la web el navegador agrega el suyo.
-          style={{ outlineWidth: 0 }}
+          // Fuente por estilo (ver Texto). El anillo de foco lo dibuja el campo: outlineWidth 0 evita el del navegador en la web.
+          style={{ fontFamily: fuentes[400], outlineWidth: 0 }}
           {...props}
         />
         {enfocado && (

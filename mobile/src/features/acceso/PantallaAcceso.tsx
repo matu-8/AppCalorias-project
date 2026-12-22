@@ -132,6 +132,7 @@ export function PantallaAcceso() {
     top: interpolate(tarjeta.value, [0, 1], [arribaLogin, arribaRegistro]),
     height: interpolate(tarjeta.value, [0, 1], [altoLogin, altoRegistro]),
   }));
+  const altoGrano = Math.max(altoLogin, altoRegistro);
   const estiloGranoLogin = useAnimatedStyle(() => ({ opacity: OPACIDAD_GRANO * (1 - grano.value) }));
   const estiloGranoRegistro = useAnimatedStyle(() => ({ opacity: OPACIDAD_GRANO * grano.value }));
 
@@ -174,10 +175,10 @@ export function PantallaAcceso() {
           <Animated.View style={[styles.absoluto, { left: margen, right: margen }, estiloTarjeta]}>
             <TarjetaVidrio objetivoBlur={objetivoBlur}>
               <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, estiloGranoLogin]}>
-                <Granulado id="grano-login" huecos={huecosLogin} />
+                <Granulado id="grano-login" huecos={huecosLogin} alto={altoGrano} />
               </Animated.View>
               <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, estiloGranoRegistro]}>
-                <Granulado id="grano-registro" huecos={huecosRegistro} />
+                <Granulado id="grano-registro" huecos={huecosRegistro} alto={altoGrano} />
               </Animated.View>
 
               <Capa visible={vista === 'login'} onAlto={setAltoLogin} onHuecos={setHuecosLogin}>
