@@ -40,15 +40,18 @@ docs/            # esquema DBML y exportes de la documentación
 ```
 
 - Instalar todo: `pnpm install` en la raíz (un solo `pnpm-lock.yaml`).
-- App: `pnpm mobile`. Tests de todos los paquetes: `pnpm test`.
+- App: `pnpm mobile`. Tests de todos los paquetes: `pnpm test` (Jest).
 - `shared` se consume como TypeScript sin compilar: solo sintaxis borrable (sin `enum` ni `namespace`) e imports relativos con extensión `.ts`. Ver `shared/README.md`.
 
 ## Forma de trabajo
 
-- **GitHub Flow**: `main` protegida; todo entra por pull request aprobado por el otro integrante. Sin CI por ahora.
-- **Ramas**: `tipo/numero-issue-descripcion`, por ejemplo `feat/12-login-api`, `fix/31-tendencia-peso`.
+- **Ramas principales**:
+  - `develop`: integración. Cada issue entra acá por pull request aprobado por el otro integrante, y se revisa con más detalle antes de pasar a `main`.
+  - `main`: versión revisada. Solo recibe pull requests desde `develop`, nunca directo desde una rama de issue.
+  - Las dos protegidas. Sin CI por ahora.
+- **Ramas de issue**: salen de `develop` y vuelven a `develop`. Nombre `tipo/numero-issue-descripcion`, por ejemplo `feat/12-login-api`, `fix/31-tendencia-peso`. Se borran después de mergear.
 - **Commits**: Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`), en español.
-- **Merge**: squash.
+- **Merge**: squash de la rama de issue a `develop`; merge commit de `develop` a `main`, para que `main` conserve un commit por issue.
 - **Tablero**: Kanban en GitHub Projects, una tarjeta (issue) por funcionalidad. Cada PR lleva `Closes #N` en la descripción.
 - **Orden**: primero el contrato de la API (zod en `shared/`), después backend y frontend en paralelo. Las fórmulas se programan primero y con tests.
 
@@ -89,6 +92,8 @@ Constantes: 7700 kcal por kg, 0.04 kcal por paso, MET por defecto 5, termogénes
 - **Comida fuera del plan**: kcal estimadas = kcal de esa comida del plan × factor (liviana 0.75, normal 1, abundante 1.5).
 
 ## Tests
+
+Con **Jest** (`pnpm test`). En `shared`, Jest usa Babel para leer TypeScript (`babel.config.json` y `jest.config.json`, sin archivos CommonJS). Los tests van junto al código como `*.test.ts` e importan `describe`, `test` y `expect` desde `@jest/globals`.
 
 Las fórmulas viven en `shared/` y cada una tiene tests. Las secciones "Ejemplos para tests" de la documentación traen datos y resultados esperados: usalos tal cual como casos de prueba. Ejemplo de referencia: hombre, 98 kg, 187 cm, 43 años, 5000 pasos, MET 5, 1.5 h × 5 sesiones → BMR 1938.75, TDEE 2814.6, déficit moderado 2314.6 kcal; modo B 98 → 92 kg al 0.5 % → −539 kcal/día.
 
