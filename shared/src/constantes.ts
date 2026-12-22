@@ -23,3 +23,36 @@ export const REPARTO_MACROS = {
   grasas: 0.15,
   carbohidratos: 0.6,
 } as const;
+
+/** Edad mínima para calcular el contexto energético (RN-04). */
+export const EDAD_MINIMA = 18;
+
+/** Factor de actividad por nivel, para el onboarding (Fórmulas, 2.5; RN-40). */
+export const FACTOR_ACTIVIDAD = {
+  sedentario: 1.2,
+  ligero: 1.375,
+  moderado: 1.55,
+  intenso: 1.725,
+  muy_intenso: 1.9,
+} as const;
+
+/** Ajuste diario del modo A en kcal (Fórmulas, 2.7). */
+export const AJUSTE_MODO_A = {
+  deficit_moderado: -500,
+  deficit_leve: -300,
+  mantenimiento: 0,
+  superavit_leve: 300,
+  superavit_moderado: 500,
+} as const;
+
+/**
+ * Ritmos permitidos del modo B, en % del peso por semana (RN-08; Fórmulas, 2.7).
+ * 0.5 significa 0.5 %: para las fórmulas se divide por 100.
+ */
+export const RITMO_PCT = {
+  bajar: { min: 0.5, max: 1, sugerido: 0.75 },
+  subir: { min: 0.25, max: 0.5, sugerido: 0.25 },
+} as const;
+
+/** Horas durante las que se puede editar un pesaje después de cargarlo (RN-28). */
+export const HORAS_EDICION_PESAJE = 24;
