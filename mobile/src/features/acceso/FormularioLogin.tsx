@@ -49,7 +49,6 @@ export function FormularioLogin({ visible, onIrARegistro, onSesionIniciada }: Fo
       <ItemAnimado visible={visible} indice={1}>
         <Campo
           id="login-email"
-          reservarAyuda={false}
           etiqueta="Email"
           placeholder="tu@email.com"
           value={email}
@@ -70,7 +69,6 @@ export function FormularioLogin({ visible, onIrARegistro, onSesionIniciada }: Fo
         <Campo
           ref={refContrasena}
           id="login-contrasena"
-          reservarAyuda={false}
           etiqueta="Contraseña"
           placeholder="••••••••"
           value={password}

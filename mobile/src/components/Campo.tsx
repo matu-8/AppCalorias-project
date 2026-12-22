@@ -15,11 +15,7 @@ export interface CampoProps extends Omit<TextInputProps, 'style'> {
   ayudaEsError?: boolean;
   /** Muestra la tilde verde a la derecha. */
   correcto?: boolean;
-  /**
-   * Reserva siempre el lugar de la línea de ayuda, para que nada salte cuando aparece un mensaje.
-   * Por defecto sí; el login no la reserva, como en la maqueta.
-   */
-  reservarAyuda?: boolean;
+
   ref?: Ref<ComponentRef<typeof TextInput>>;
 }
 
@@ -33,7 +29,6 @@ export function Campo({
   ayuda,
   ayudaEsError = false,
   correcto = false,
-  reservarAyuda = true,
   ref,
   onFocus,
   onBlur,
@@ -83,17 +78,16 @@ export function Campo({
           </View>
         )}
       </View>
-      {(reservarAyuda || ayuda) && (
-        <Texto
-          nativeID={idAyuda}
-          peso={500}
-          accessibilityLiveRegion="polite"
-          className="mt-1.5 min-h-4 text-xs leading-4"
-          style={{ color: ayudaEsError ? error : textoSecundario }}
-        >
-          {ayuda ?? ''}
-        </Texto>
-      )}
+      {/* La línea de ayuda ocupa su lugar aunque esté vacía: así, cuando aparece un mensaje, nada se mueve. */}
+      <Texto
+        nativeID={idAyuda}
+        peso={500}
+        accessibilityLiveRegion="polite"
+        className="mt-1.5 min-h-4 text-xs leading-4"
+        style={{ color: ayudaEsError ? error : textoSecundario }}
+      >
+        {ayuda ?? ''}
+      </Texto>
     </View>
   );
 }

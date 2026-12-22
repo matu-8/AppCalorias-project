@@ -42,16 +42,20 @@ function Capa({
   children: ReactNode;
 }) {
   const capa = useRef<ComponentRef<typeof View>>(null);
+  const [alto, setAlto] = useState(0);
   return (
     <View
       ref={capa}
-      onLayout={(e) => onAlto(e.nativeEvent.layout.height)}
+      onLayout={(e) => {
+        setAlto(e.nativeEvent.layout.height);
+        onAlto(e.nativeEvent.layout.height);
+      }}
       pointerEvents={visible ? 'auto' : 'none'}
       accessibilityElementsHidden={!visible}
       importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
       style={styles.capa}
     >
-      <ProveedorHuecos capa={capa} onCambio={onHuecos}>
+      <ProveedorHuecos capa={capa} version={alto} onCambio={onHuecos}>
         {children}
       </ProveedorHuecos>
     </View>
