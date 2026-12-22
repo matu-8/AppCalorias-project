@@ -16,7 +16,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProveedorHuecos, type Rect } from '../../components/huecos.tsx';
 import { Texto } from '../../components/Texto.tsx';
-import { ALTO_MAQUETA, ANCHO_MAQUETA, CURVA, MARCA, OPACIDAD_GRANO, TARJETA, TIEMPOS } from './diseno.ts';
+import { ALTO_MAQUETA, ANCHO_MAQUETA, CURVA, CURVA_TARJETA, MARCA, OPACIDAD_GRANO, TARJETA, TIEMPOS } from './diseno.ts';
 import { FormularioLogin } from './FormularioLogin.tsx';
 import { FormularioRegistro } from './FormularioRegistro.tsx';
 import { Granulado } from './Granulado.tsx';
@@ -82,19 +82,16 @@ export function PantallaAcceso() {
   const medio = useSharedValue(0);
   const marca = useSharedValue(0);
   const tarjeta = useSharedValue(0);
-  const grano = useSharedValue(0);
 
   useEffect(() => {
     const destino = vista === 'registro' ? 1 : 0;
-    const animar = (duracion: number, retraso = 0) =>
-      sinMovimiento ? destino : withDelay(retraso, withTiming(destino, { duration: duracion, easing: CURVA }));
+    const animar = (duracion: number, retraso = 0, curva = CURVA) =>
+      sinMovimiento ? destino : withDelay(retraso, withTiming(destino, { duration: duracion, easing: curva }));
     extremos.value = animar(TIEMPOS.manchasExtremos);
     medio.value = animar(TIEMPOS.manchaMedio);
     marca.value = animar(TIEMPOS.marca);
-    tarjeta.value = animar(TIEMPOS.tarjeta, TIEMPOS.retrasoTarjeta);
-    // El granulado acompaña a la tarjeta desde el primer momento: no espera a que termine.
-    grano.value = animar(TIEMPOS.granulado);
-  }, [vista, sinMovimiento, extremos, medio, marca, tarjeta, grano]);
+    tarjeta.value = animar(TIEMPOS.tarjeta, TIEMPOS.retrasoTarjeta, CURVA_TARJETA);
+  }, [vista, sinMovimiento, extremos, medio, marca, tarjeta]);
 
   const irA = useCallback((destino: Vista) => {
     Keyboard.dismiss();
@@ -130,13 +127,19 @@ export function PantallaAcceso() {
     opacity: interpolate(marca.value, [0, 0.75], [1, 0], 'clamp'),
     transform: [{ translateY: interpolate(marca.value, [0, 1], [0, -28]) }, { scale: interpolate(marca.value, [0, 1], [1, 0.96]) }],
   }));
-  const estiloTarjeta = useAnimatedStyle(() => ({
-    top: interpolate(tarjeta.value, [0, 1], [arribaLogin, arribaRegistro]),
-    height: interpolate(tarjeta.value, [0, 1], [altoLogin, altoRegistro]),
+  // Dos tarjetas, una por formulario, que se cruzan: la del login sube hacia el lugar del registro
+  // mientras desaparece, y la del registro sube desde el lugar del login mientras aparece. Solo se
+  // animan opacidad y desplazamiento (transform): animar el alto o la posición (top/height) obliga a
+  // recalcular el layout de toda la pantalla en cada cuadro y en Android la tarjeta se trababa.
+  const distancia = arribaLogin - arribaRegistro;
+  const estiloTarjetaLogin = useAnimatedStyle(() => ({
+    opacity: interpolate(tarjeta.value, [0, 0.55], [1, 0], 'clamp'),
+    transform: [{ translateY: interpolate(tarjeta.value, [0, 1], [0, -distancia]) }],
   }));
-  const altoGrano = Math.max(altoLogin, altoRegistro);
-  const estiloGranoLogin = useAnimatedStyle(() => ({ opacity: OPACIDAD_GRANO * (1 - grano.value) }));
-  const estiloGranoRegistro = useAnimatedStyle(() => ({ opacity: OPACIDAD_GRANO * grano.value }));
+  const estiloTarjetaRegistro = useAnimatedStyle(() => ({
+    opacity: interpolate(tarjeta.value, [0.3, 1], [0, 1], 'clamp'),
+    transform: [{ translateY: interpolate(tarjeta.value, [0, 1], [distancia, 0]) }],
+  }));
 
   return (
     <View className="flex-1 bg-fondo">
@@ -174,18 +177,28 @@ export function PantallaAcceso() {
             </Texto>
           </Animated.View>
 
-          <Animated.View style={[styles.absoluto, { left: margen, right: margen }, estiloTarjeta]}>
+          <Animated.View
+            pointerEvents={vista === 'login' ? 'auto' : 'none'}
+            style={[styles.absoluto, { left: margen, right: margen, top: arribaLogin, height: altoLogin }, estiloTarjetaLogin]}
+          >
             <TarjetaVidrio>
-              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, estiloGranoLogin]}>
-                <Granulado id="grano-login" huecos={huecosLogin} alto={altoGrano} />
-              </Animated.View>
-              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, estiloGranoRegistro]}>
-                <Granulado id="grano-registro" huecos={huecosRegistro} alto={altoGrano} />
-              </Animated.View>
-
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: OPACIDAD_GRANO }]}>
+                <Granulado id="grano-login" huecos={huecosLogin} alto={altoLogin} />
+              </View>
               <Capa visible={vista === 'login'} onAlto={setAltoLogin} onHuecos={setHuecosLogin}>
                 <FormularioLogin visible={vista === 'login'} onIrARegistro={() => irA('registro')} onSesionIniciada={alIniciarSesion} />
               </Capa>
+            </TarjetaVidrio>
+          </Animated.View>
+
+          <Animated.View
+            pointerEvents={vista === 'registro' ? 'auto' : 'none'}
+            style={[styles.absoluto, { left: margen, right: margen, top: arribaRegistro, height: altoRegistro }, estiloTarjetaRegistro]}
+          >
+            <TarjetaVidrio>
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: OPACIDAD_GRANO }]}>
+                <Granulado id="grano-registro" huecos={huecosRegistro} alto={altoRegistro} />
+              </View>
               <Capa visible={vista === 'registro'} onAlto={setAltoRegistro} onHuecos={setHuecosRegistro}>
                 <FormularioRegistro visible={vista === 'registro'} onIrALogin={() => irA('login')} onSesionIniciada={alIniciarSesion} />
               </Capa>

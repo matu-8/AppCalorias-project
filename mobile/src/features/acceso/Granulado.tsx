@@ -17,8 +17,8 @@ const LADO_TEXTURA = 128 / PixelRatio.get();
  * Granulado fino de la tarjeta de vidrio: una textura que se repite, con huecos donde están los campos
  * (en la maqueta, "granulado que no pasa por los campos"). La opacidad la pone quien lo usa.
  *
- * `alto`: el de la vista más alta. En Android el SVG no se redibuja cuando la tarjeta crece, así que se
- * dibuja de entrada con el alto máximo y la tarjeta (overflow hidden) recorta lo que sobra.
+ * `alto`: el de la tarjeta, en número. Con "100%", en Android el SVG no siempre se redibuja cuando la
+ * tarjeta cambia de alto (por ejemplo, al medirse el formulario).
  */
 export function Granulado({ huecos, id, alto }: { huecos: Rect[]; id: string; alto: number }) {
   const modo = useModo();

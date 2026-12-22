@@ -50,18 +50,23 @@ export const BLUR_TARJETA = 60;
 export const CURVA = Easing.bezier(0.22, 1, 0.36, 1);
 
 /**
+ * Curva del cruce de tarjetas: arranca más suave que CURVA. Con CURVA casi todo el recorrido pasa en
+ * los primeros 100 ms y la tarjeta parece saltar.
+ */
+export const CURVA_TARJETA = Easing.bezier(0.45, 0, 0.2, 1);
+
+/**
  * Tiempos de la animación, en ms. Corregidos respecto de la maqueta:
- * - el granulado se funde en paralelo con la tarjeta, sin esperar 0,7 s;
+ * - cada tarjeta trae su granulado, así que aparece y desaparece con ella;
  * - los campos entran con un escalonado corto (todo en menos de 0,3 s) y con su fondo a la vez.
  */
 export const TIEMPOS = {
   manchaMedio: 950,
   manchasExtremos: 700,
   marca: 600,
-  tarjeta: 800,
-  retrasoTarjeta: 60,
-  granulado: 400,
-  salidaCampos: 250,
+  tarjeta: 600,
+  retrasoTarjeta: 0,
+  salidaCampos: 200,
   entradaCampos: 350,
   retrasoEntrada: 150,
   escalonado: 30,
