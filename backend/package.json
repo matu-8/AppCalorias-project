@@ -20,7 +20,6 @@
     "@types/morgan": "^1.9.10",
     "@types/node": "^26.6.12",
     "sequelize-cli": "^6.6.5",
-    "tsx": "^4.23.16",
     "typescript": "^7.0.2"
   },
   "dependencies": {
