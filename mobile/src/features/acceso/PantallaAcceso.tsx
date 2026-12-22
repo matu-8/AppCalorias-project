@@ -2,7 +2,6 @@
 // sea continua, como en la maqueta (Login, Registro y Transición).
 import type { Usuario } from '@appcalorias/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { BlurTargetView } from 'expo-blur';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -71,7 +70,6 @@ export function PantallaAcceso() {
   const sinMovimiento = useReducedMotion();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const objetivoBlur = useRef<ComponentRef<typeof View>>(null);
 
   // Altos naturales de cada formulario (los mide su capa) y huecos para el granulado.
   const [altoLogin, setAltoLogin] = useState(348);
@@ -142,9 +140,9 @@ export function PantallaAcceso() {
 
   return (
     <View className="flex-1 bg-fondo">
-      <BlurTargetView ref={objetivoBlur} style={StyleSheet.absoluteFill}>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Manchas extremos={extremos} medio={medio} />
-      </BlurTargetView>
+      </View>
 
       <KeyboardAvoidingView style={styles.lleno} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView
@@ -177,7 +175,7 @@ export function PantallaAcceso() {
           </Animated.View>
 
           <Animated.View style={[styles.absoluto, { left: margen, right: margen }, estiloTarjeta]}>
-            <TarjetaVidrio objetivoBlur={objetivoBlur}>
+            <TarjetaVidrio>
               <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, estiloGranoLogin]}>
                 <Granulado id="grano-login" huecos={huecosLogin} alto={altoGrano} />
               </Animated.View>

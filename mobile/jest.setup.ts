@@ -24,6 +24,7 @@ jest.mock('react-native-reanimated', () => {
     withDelay: <T,>(_ms: number, valor: T) => valor,
     useReducedMotion: () => true,
     interpolate,
+    interpolateColor: (valor: number, _entrada: number[], salida: string[]) => (valor >= 0.5 ? salida[1] : salida[0]),
     Easing: { bezier: () => (t: number) => t },
   };
 });

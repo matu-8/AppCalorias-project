@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { PixelRatio, StyleSheet } from 'react-native';
 import granoClaro from '../../../assets/images/grano-claro.png';
 import granoOscuro from '../../../assets/images/grano-oscuro.png';
 import Svg, { Defs, Image, Mask, Pattern, Rect as SvgRect } from 'react-native-svg';
@@ -7,7 +7,11 @@ import { useModo } from '../../theme/ProveedorTema.tsx';
 import type { Rect } from '../../components/huecos.tsx';
 
 const GRANO = { claro: granoClaro, oscuro: granoOscuro };
-const LADO_TEXTURA = 128;
+/**
+ * Un pixel de la textura = un pixel de la pantalla. Si se dibujara a 128 puntos, en un celular con
+ * densidad 3 cada grano se agranda tres veces y queda manchado.
+ */
+const LADO_TEXTURA = 128 / PixelRatio.get();
 
 /**
  * Granulado fino de la tarjeta de vidrio: una textura que se repite, con huecos donde están los campos

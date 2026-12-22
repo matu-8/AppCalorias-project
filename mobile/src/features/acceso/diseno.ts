@@ -65,4 +65,6 @@ export const TIEMPOS = {
   entradaCampos: 350,
   retrasoEntrada: 150,
   escalonado: 30,
+  /** Pastilla del selector de tipo de cuenta al pasar de alumno a coach. */
+  selectorTipo: 280,
 };
