@@ -63,3 +63,23 @@ export const PISO_KCAL = { M: 1500, F: 1200 } as const;
 /** Tope de déficit diario: min(TOPE_DEFICIT_KCAL, TOPE_DEFICIT_PCT × TDEE) (RN-08). */
 export const TOPE_DEFICIT_KCAL = 1000;
 export const TOPE_DEFICIT_PCT = 0.25;
+
+// --- Progreso hacia el objetivo (pestaña "Progreso hacia el objetivo") ---
+
+/** Suavizado del peso de tendencia: cada pesaje la mueve un 10 % hacia el valor nuevo (RN-29). */
+export const ALFA_TENDENCIA = 0.1;
+
+/** El ritmo real compara la tendencia de hoy con la de hace estos días. */
+export const DIAS_RITMO_REAL = 14;
+
+/** Pesajes mínimos para calcular el ritmo real (RN-38). */
+export const PESAJES_MINIMOS_RITMO = 3;
+
+/** Ritmo mínimo, en kg por semana, para estimar la fecha de llegada (RN-39). */
+export const RITMO_MINIMO_ESTIMACION_KG = 0.05;
+
+/** En mantenimiento, "Dentro del rango" si la tendencia está a esta distancia de la meta o menos. */
+export const RANGO_MANTENIMIENTO_KG = 1;
+
+/** Días de margen para decir si va adelantado, en camino o atrasado contra la fecha del plan. */
+export const MARGEN_FECHA_PLAN_DIAS = 7;
