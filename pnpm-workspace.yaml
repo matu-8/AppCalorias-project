@@ -6,8 +6,13 @@ packages:
 # React Native y Metro funcionan mejor con node_modules sin enlaces simbólicos anidados.
 nodeLinker: hoisted
 
-# Paquetes que pueden correr scripts al instalarse. @parcel/watcher (lo usa Jest) trae
-# binarios ya compilados, así que no necesita su script.
+# Paquetes que pueden correr scripts al instalarse. @parcel/watcher (lo usa Jest) y
+# @tailwindcss/oxide (lo usa Tailwind) traen binarios ya compilados, así que no necesitan su script.
 allowBuilds:
   bcrypt: true
   "@parcel/watcher": false
+  "@tailwindcss/oxide": false
+
+# Nativewind v5 necesita esta versión exacta: con otra, global.css falla al compilar.
+overrides:
+  lightningcss: 1.30.1
