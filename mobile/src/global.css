@@ -1,0 +1,54 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css";
+@import "nativewind/theme";
+
+/*
+ * Tema: los valores salen de src/theme/colores.ts. Acá van los del modo claro como valor inicial;
+ * ProveedorTema los reemplaza según el modo del celular. Si cambiás un color, cambialo en los dos
+ * lugares: un test verifica que coincidan.
+ *
+ * @theme genera las clases (bg-fondo, text-texto, rounded-tarjeta, font-bricolage-700…)
+ * y :root les da valor al arrancar. Nativewind pide los dos.
+ */
+
+@theme {
+  --color-fondo: #E8F1F2;
+  --color-texto: #001A23;
+  --color-texto-secundario: #31493C;
+  --color-principal: #097463;
+  --color-sobre-principal: #E8F1F2;
+  --color-acento: #8BCFAD;
+  --color-manchas: #7A9E7E;
+  --color-superficie: rgba(232,241,242,0.55);
+  --color-campo: rgba(255,255,255,0.45);
+  --color-borde: rgba(255,255,255,0.85);
+  --color-borde-campo: rgba(0,26,35,0.18);
+  --color-placeholder: rgba(0,26,35,0.55);
+  --color-error: #A3271C;
+
+  --radius-tarjeta: 26px;
+  --radius-control: 13px;
+
+  --font-bricolage-400: "BricolageGrotesque_400Regular";
+  --font-bricolage-500: "BricolageGrotesque_500Medium";
+  --font-bricolage-600: "BricolageGrotesque_600SemiBold";
+  --font-bricolage-700: "BricolageGrotesque_700Bold";
+  --font-bricolage-800: "BricolageGrotesque_800ExtraBold";
+}
+
+:root {
+  --color-fondo: #E8F1F2;
+  --color-texto: #001A23;
+  --color-texto-secundario: #31493C;
+  --color-principal: #097463;
+  --color-sobre-principal: #E8F1F2;
+  --color-acento: #8BCFAD;
+  --color-manchas: #7A9E7E;
+  --color-superficie: rgba(232,241,242,0.55);
+  --color-campo: rgba(255,255,255,0.45);
+  --color-borde: rgba(255,255,255,0.85);
+  --color-borde-campo: rgba(0,26,35,0.18);
+  --color-placeholder: rgba(0,26,35,0.55);
+  --color-error: #A3271C;
+}
