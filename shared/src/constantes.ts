@@ -56,3 +56,10 @@ export const RITMO_PCT = {
 
 /** Horas durante las que se puede editar un pesaje después de cargarlo (RN-28). */
 export const HORAS_EDICION_PESAJE = 24;
+
+/** Piso calórico absoluto por sexo: las calorías objetivo nunca bajan de max(BMR, este valor) (RN-09). */
+export const PISO_KCAL = { M: 1500, F: 1200 } as const;
+
+/** Tope de déficit diario: min(TOPE_DEFICIT_KCAL, TOPE_DEFICIT_PCT × TDEE) (RN-08). */
+export const TOPE_DEFICIT_KCAL = 1000;
+export const TOPE_DEFICIT_PCT = 0.25;
